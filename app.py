@@ -79,11 +79,18 @@ app.layout = html.Div(className="flex h-screen font-sans", children=[
             
             # --- Filter Controls ---
             html.Div(className="bg-white p-6 rounded-lg shadow-md mb-8", children=[
-                 html.Div(className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6", children=[
+                 html.Div(className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 items-center", children=[
                     # Year Filter
-                    html.Div([
-                        html.Label("Select Year(s):", className="font-semibold text-gray-700 mb-2 block"),
-                        dcc.Dropdown(id='year-filter', options=YEAR_OPTIONS, value=[2024], multi=True)
+                    html.Div(className="col-span-1 md:col-span-2", children=[
+                        html.Label("Select Year Range:", className="font-semibold text-gray-700 mb-2 block"),
+                        dcc.RangeSlider(
+                            id='year-filter',
+                            min=min([y['value'] for y in YEAR_OPTIONS]),
+                            max=max([y['value'] for y in YEAR_OPTIONS]),
+                            step=1,
+                            value=[2024, 2024], # Default to a single year
+                            marks={str(year): str(year) for year in [y['value'] for y in YEAR_OPTIONS]},
+                        )
                     ]),
                     # Month Start Filter
                     html.Div([
@@ -196,9 +203,12 @@ def switch_view(table_clicks, chart_clicks):
     State('direction-filter', 'value'),
     State('tod-filter', 'value')
 )
-def update_outputs(n_clicks, years, start_month, end_month, facility, day_type, direction, tod_category):
+def update_outputs(n_clicks, year_range, start_month, end_month, facility, day_type, direction, tod_category):
     if n_clicks == 0:
         return [], [], {}, {}, {}
+
+    # Generate year list from range slider
+    years = list(range(year_range[0], year_range[1] + 1))
 
     # Generate month list from start and end months
     months = []
