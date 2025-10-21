@@ -54,6 +54,10 @@ TOD_OPTIONS = [
     {'label': 'N2', 'value': 'N2'},
 ]
 
+YEAR_OPTIONS = [
+    {'label': str(year), 'value': year} for year in range(2019, 2026) # e.g., 2019 to 2025
+]
+
 # --- 2. Initialize the Dash App ---
 app = dash.Dash(__name__)
 
@@ -63,6 +67,17 @@ app.layout = html.Div([
     
     # --- Filter Container ---
     html.Div([
+        # Year Filter
+        html.Div([
+            html.Label("Select Year(s):"),
+            dcc.Dropdown(
+                id='year-filter',
+                options=YEAR_OPTIONS,
+                value=[2024],  # Default value
+                multi=True
+            )
+        ], style={'width': '20%', 'display': 'inline-block', 'padding': '5px'}),
+        
         # Month Filter
         html.Div([
             html.Label("Select Month(s):"),
@@ -146,19 +161,21 @@ app.layout = html.Div([
     Output('output-table', 'columns'), # Output 1: The table's columns
     Output('output-table', 'data'),     # Output 2: The table's data
     Input('submit-button', 'n_clicks'),  # Trigger: The submit button
+    State('year-filter', 'value'),       # Input from new Year filter
     State('month-filter', 'value'),      # Input 1: Month value
     State('facility-filter', 'value'),   # Input 2: Facility value
     State('day-type-filter', 'value'),   # Input 3: Day Type value
     State('direction-filter', 'value'),  # Input 4: Direction value
     State('tod-filter', 'value')         # Input 5: TOD value
 )
-def update_output_table(n_clicks, months, facility, day_type, direction, tod_category):
+def update_output_table(n_clicks, years, months, facility, day_type, direction, tod_category):
     # This prevents the callback from firing when the app first loads
     if n_clicks == 0:
         return [], []
 
     # 1. Create the filter dictionary
     user_selections = {
+        "years": years,
         "months": months,
         "facility": facility,
         "day_type": day_type,

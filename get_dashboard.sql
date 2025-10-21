@@ -9,9 +9,10 @@ FilteredData AS (
   SELECT
     *
   FROM
-    public.summary_2024_v3
+    public.summary_master_v3
   WHERE
-    month IN {months_placeholder}
+    year IN {years_placeholder}
+    AND month IN {months_placeholder}
     AND "HW" IN {facility_placeholder}
     AND wd_we IN {day_type_placeholder}
     AND "Direction" IN {direction_placeholder}
