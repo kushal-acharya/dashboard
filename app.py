@@ -1,13 +1,12 @@
 import dash
 from dash import dcc, html, Input, Output, State, dash_table
 import pandas as pd
+import plotly.express as px
 
-# Import the main data function from your other script
-from dashboard_v1 import get_dashboard_table
+# Import the main data functions from your other script
+from dashboard_v1 import get_dashboard_table, get_charts_data
 
 # --- 1. Define your filter options ---
-# (You could also query these from the DB)
-
 MONTH_OPTIONS = [
     {'label': 'January', 'value': 1}, {'label': 'February', 'value': 2},
     {'label': 'March', 'value': 3}, {'label': 'April', 'value': 4},
@@ -16,15 +15,16 @@ MONTH_OPTIONS = [
     {'label': 'September', 'value': 9}, {'label': 'October', 'value': 10},
     {'label': 'November', 'value': 11}, {'label': 'December', 'value': 12},
 ]
-
 FACILITY_OPTIONS = [
-    {'label': 'I-95', 'value': 'I-95'},
     {'label': 'DTR', 'value': 'DTR'},
     {'label': 'Greenway', 'value': 'Greenway'},
-    {'label': 'I-495', 'value': 'I-495'},
-    # ... add all your facilities
+    {'label': 'I-395', 'value': 'I-395'},
+    {'label': 'I-495CBE', 'value': 'I-495CBE'},
+    {'label': 'I-66ItB', 'value': 'I-66ItB'},
+    {'label': 'I-66OtB', 'value': 'I-66OtB'},
+    {'label': 'I-95', 'value': 'I-95'},
+    {'label': 'I-95FredEx', 'value': 'I-95FredEx'},
 ]
-
 DAY_TYPE_OPTIONS = [
     {'label': 'All Days', 'value': 'All Days'},
     {'label': 'Weekdays', 'value': 'Weekdays'},
@@ -33,13 +33,11 @@ DAY_TYPE_OPTIONS = [
     {'label': 'Sunday', 'value': 'Sunday'},
     {'label': 'Holiday', 'value': 'Holiday'},
 ]
-
 DIRECTION_OPTIONS = [
     {'label': 'All Directions', 'value': 'All Directions'},
     {'label': 'Northbound/Eastbound', 'value': 'Northbound/Eastbound'},
     {'label': 'Southbound/Westbound', 'value': 'Southbound/Westbound'},
 ]
-
 TOD_OPTIONS = [
     {'label': 'All Day', 'value': 'All Day'},
     {'label': 'Peak Hours', 'value': 'Peak Hours'},
@@ -53,163 +51,190 @@ TOD_OPTIONS = [
     {'label': 'N1', 'value': 'N1'},
     {'label': 'N2', 'value': 'N2'},
 ]
-
 YEAR_OPTIONS = [
-    {'label': str(year), 'value': year} for year in range(2019, 2026) # e.g., 2019 to 2025
+    {'label': str(year), 'value': year} for year in range(2019, 2026)
 ]
 
 # --- 2. Initialize the Dash App ---
-app = dash.Dash(__name__)
+app = dash.Dash(__name__, external_scripts=['https://cdn.tailwindcss.com'])
 
 # --- 3. Define the App Layout (the UI) ---
-app.layout = html.Div([
-    html.H1("Toll Revenue & Transactions Dashboard"),
+app.layout = html.Div(className="flex h-screen font-sans", children=[
     
-    # --- Filter Container ---
-    html.Div([
-        # Year Filter
-        html.Div([
-            html.Label("Select Year(s):"),
-            dcc.Dropdown(
-                id='year-filter',
-                options=YEAR_OPTIONS,
-                value=[2024],  # Default value
-                multi=True
-            )
-        ], style={'width': '20%', 'display': 'inline-block', 'padding': '5px'}),
+    # --- Sidebar ---
+    html.Div(className="w-64 bg-[#2c3e50] text-white p-6", children=[
+        html.H2("Traffic & Monitoring", className="text-2xl font-bold mb-2"),
+        html.P("Gantry Platform", className="text-sm text-gray-400 mb-8"),
         
-        # Month Filter
-        html.Div([
-            html.Label("Select Month(s):"),
-            dcc.Dropdown(
-                id='month-filter',
-                options=MONTH_OPTIONS,
-                value=[6, 7],  # Default value
-                multi=True
-            )
-        ], style={'width': '20%', 'display': 'inline-block', 'padding': '5px'}),
-
-        # Facility Filter
-        html.Div([
-            html.Label("Select Facility:"),
-            dcc.Dropdown(
-                id='facility-filter',
-                options=FACILITY_OPTIONS,
-                value=['I-95'], # Default value
-                multi=True
-            )
-        ], style={'width': '20%', 'display': 'inline-block', 'padding': '5px'}),
-
-        # Day Type Filter
-        html.Div([
-            html.Label("Select Day Type:"),
-            dcc.Dropdown(
-                id='day-type-filter',
-                options=DAY_TYPE_OPTIONS,
-                value='Weekdays', # Default value
-                multi=False
-            )
-        ], style={'width': '20%', 'display': 'inline-block', 'padding': '5px'}),
-
-        # Direction Filter
-        html.Div([
-            html.Label("Select Direction:"),
-            dcc.Dropdown(
-                id='direction-filter',
-                options=DIRECTION_OPTIONS,
-                value='Northbound/Eastbound', # Default value
-                multi=False
-            )
-        ], style={'width': '20%', 'display': 'inline-block', 'padding': '5px'}),
-        
-        # TOD Filter
-        html.Div([
-            html.Label("Select Time of Day:"),
-            dcc.Dropdown(
-                id='tod-filter',
-                options=TOD_OPTIONS,
-                value='Peak Hours', # Default value
-                multi=False
-            )
-        ], style={'width': '18%', 'display': 'inline-block', 'padding': '5px'}),
-
-    ], style={'padding': '10px', 'border': '1px solid #ddd', 'borderRadius': '5px'}),
-
-    # --- Submit Button ---
-    html.Button('Submit', id='submit-button', n_clicks=0, 
-                style={'marginTop': '10px', 'fontSize': '16px'}),
+        html.Nav(children=[
+            html.A("Map", href="#", id="nav-map", className="block py-2.5 px-4 rounded transition duration-200 hover:bg-[#34495e]"),
+            html.A("Charts", href="#", id="nav-charts", className="block py-2.5 px-4 rounded transition duration-200 hover:bg-[#34495e]"),
+            html.A("Table", href="#", id="nav-table", className="block py-2.5 px-4 rounded transition duration-200 bg-[#34495e]"), # Default active link
+        ])
+    ]),
     
-    # --- Output Table ---
-    html.Div([
-        # This is where the results will go
-        dash_table.DataTable(
-            id='output-table',
-            columns=[], # Start with no columns
-            data=[],     # Start with no data
-            sort_action="native",
-            page_action="native",
-            page_current=0,
-            page_size=10,
-            style_table={'overflowX': 'auto'},
-        )
-    ], style={'marginTop': '20px'})
+    # --- Main Content ---
+    html.Div(className="flex-1 flex flex-col", children=[
+        html.Main(className="flex-1 p-8 bg-gray-100 overflow-y-auto", children=[
+            
+            # --- Filter Controls ---
+            html.Div(className="bg-white p-6 rounded-lg shadow-md mb-8", children=[
+                 html.Div(className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6", children=[
+                    # Year Filter
+                    html.Div([
+                        html.Label("Select Year(s):", className="font-semibold text-gray-700 mb-2 block"),
+                        dcc.Dropdown(id='year-filter', options=YEAR_OPTIONS, value=[2024], multi=True)
+                    ]),
+                    # Month Start Filter
+                    html.Div([
+                        html.Label("Select Start Month:", className="font-semibold text-gray-700 mb-2 block"),
+                        dcc.Dropdown(
+                            id='month-filter-start',
+                            options=MONTH_OPTIONS,
+                            value=6, # Default to June
+                            multi=False
+                        )
+                    ]),
+                    # Month End Filter
+                    html.Div([
+                        html.Label("Select End Month:", className="font-semibold text-gray-700 mb-2 block"),
+                        dcc.Dropdown(
+                            id='month-filter-end',
+                            options=MONTH_OPTIONS,
+                            value=7, # Default to July
+                            multi=False
+                        )
+                    ]),
+                    # Facility Filter
+                    html.Div([
+                        html.Label("Select Facility:", className="font-semibold text-gray-700 mb-2 block"),
+                        dcc.Dropdown(id='facility-filter', options=FACILITY_OPTIONS, value=['I-95'], multi=True)
+                    ]),
+                    # Day Type Filter
+                    html.Div([
+                        html.Label("Select Day Type:", className="font-semibold text-gray-700 mb-2 block"),
+                        dcc.Dropdown(id='day-type-filter', options=DAY_TYPE_OPTIONS, value='Weekdays', multi=False)
+                    ]),
+                    # Direction Filter
+                    html.Div([
+                        html.Label("Select Direction:", className="font-semibold text-gray-700 mb-2 block"),
+                        dcc.Dropdown(id='direction-filter', options=DIRECTION_OPTIONS, value='Northbound/Eastbound', multi=False)
+                    ]),
+                    # TOD Filter
+                    html.Div([
+                        html.Label("Select Time of Day:", className="font-semibold text-gray-700 mb-2 block"),
+                        dcc.Dropdown(id='tod-filter', options=TOD_OPTIONS, value='Peak Hours', multi=False)
+                    ]),
+                ]),
+                # --- Submit Button ---
+                html.Button('Submit Query', id='submit-button', n_clicks=0, 
+                            className="mt-6 w-full bg-[#2c3e50] text-white font-bold py-2 px-4 rounded hover:bg-[#34495e] transition duration-300")
+            ]),
 
+            # --- Output Area ---
+            html.Div(id='output-area', children=[
+                # --- Table View (default) ---
+                html.Div(id='table-view', style={'display': 'block'}, children=[
+                    html.Div(className="bg-white p-6 rounded-lg shadow-md", children=[
+                        html.H3("Query Results Table", className="text-xl font-bold text-gray-800 mb-4"),
+                        dash_table.DataTable(id='output-table', columns=[], data=[], sort_action="native", page_action="native", page_current=0, page_size=15)
+                    ])
+                ]),
+                # --- Charts View (hidden by default) ---
+                html.Div(id='charts-view', style={'display': 'none'}, children=[
+                    html.Div(className="grid grid-cols-1 lg:grid-cols-2 gap-6", children=[
+                        html.Div(className="bg-white p-6 rounded-lg shadow-md", children=[
+                            dcc.Graph(id='chart-total-transactions')
+                        ]),
+                        html.Div(className="bg-white p-6 rounded-lg shadow-md", children=[
+                            dcc.Graph(id='chart-total-revenue')
+                        ]),
+                        html.Div(className="bg-white p-6 rounded-lg shadow-md lg:col-span-2", children=[
+                            dcc.Graph(id='chart-avg-toll')
+                        ]),
+                    ])
+                ])
+            ])
+        ])
+    ])
 ])
 
-# --- 4. Define the Callback (the "Brain") ---
-@app.callback(
-    Output('output-table', 'columns'), # Output 1: The table's columns
-    Output('output-table', 'data'),     # Output 2: The table's data
-    Input('submit-button', 'n_clicks'),  # Trigger: The submit button
-    State('year-filter', 'value'),       # Input from new Year filter
-    State('month-filter', 'value'),      # Input 1: Month value
-    State('facility-filter', 'value'),   # Input 2: Facility value
-    State('day-type-filter', 'value'),   # Input 3: Day Type value
-    State('direction-filter', 'value'),  # Input 4: Direction value
-    State('tod-filter', 'value')         # Input 5: TOD value
-)
-def update_output_table(n_clicks, years, months, facility, day_type, direction, tod_category):
-    # This prevents the callback from firing when the app first loads
-    if n_clicks == 0:
-        return [], []
+# --- 4. Callbacks ---
 
-    # 1. Create the filter dictionary
+# Callback to switch between Table and Charts view
+@app.callback(
+    Output('table-view', 'style'),
+    Output('charts-view', 'style'),
+    Output('nav-table', 'className'),
+    Output('nav-charts', 'className'),
+    Input('nav-table', 'n_clicks'),
+    Input('nav-charts', 'n_clicks'),
+    prevent_initial_call=True
+)
+def switch_view(table_clicks, chart_clicks):
+    ctx = dash.callback_context
+    button_id = ctx.triggered[0]['prop_id'].split('.')[0]
+    
+    if button_id == 'nav-charts':
+        return {'display': 'none'}, {'display': 'block'}, "block py-2.5 px-4 rounded transition duration-200 hover:bg-[#34495e]", "block py-2.5 px-4 rounded transition duration-200 bg-[#34495e]"
+    else: # Default to table
+        return {'display': 'block'}, {'display': 'none'}, "block py-2.5 px-4 rounded transition duration-200 bg-[#34495e]", "block py-2.5 px-4 rounded transition duration-200 hover:bg-[#34495e]"
+
+# Main callback to fetch data and update all outputs
+@app.callback(
+    Output('output-table', 'columns'),
+    Output('output-table', 'data'),
+    Output('chart-total-transactions', 'figure'),
+    Output('chart-total-revenue', 'figure'),
+    Output('chart-avg-toll', 'figure'),
+    Input('submit-button', 'n_clicks'),
+    State('year-filter', 'value'),
+    State('month-filter-start', 'value'),
+    State('month-filter-end', 'value'),
+    State('facility-filter', 'value'),
+    State('day-type-filter', 'value'),
+    State('direction-filter', 'value'),
+    State('tod-filter', 'value')
+)
+def update_outputs(n_clicks, years, start_month, end_month, facility, day_type, direction, tod_category):
+    if n_clicks == 0:
+        return [], [], {}, {}, {}
+
+    # Generate month list from start and end months
+    months = []
+    if start_month and end_month and start_month <= end_month:
+        months = list(range(start_month, end_month + 1))
+
     user_selections = {
-        "years": years,
-        "months": months,
-        "facility": facility,
-        "day_type": day_type,
-        "direction": direction,
-        "tod_category": tod_category
+        "years": years, "months": months, "facility": facility, 
+        "day_type": day_type, "direction": direction, "tod_category": tod_category
     }
     
-    print(f"Callback triggered. Fetching data with: {user_selections}")
+    table_df = get_dashboard_table(user_selections)
+    charts_df = get_charts_data(user_selections)
 
-    # 2. Call your data function
-    try:
-        df = get_dashboard_table(user_selections)
-    except Exception as e:
-        print(f"Error during data fetch: {e}")
-        return [], [] # Return empty table on error
+    # --- Process Table Data ---
+    if not table_df.empty:
+        table_df['Daily Revenue'] = table_df['Daily Revenue'].map('${:,.0f}'.format)
+        table_df['Average Toll'] = table_df['Average Toll'].map('${:,.2f}'.format)
+        table_df['Average Toll per Mile'] = table_df['Average Toll per Mile'].map('${:,.2f}'.format)
+        table_df['HOV Share'] = table_df['HOV Share'].map('{:,.1%}'.format)
+        table_df = table_df.round(2)
+        table_cols = [{"name": i, "id": i} for i in table_df.columns]
+        table_data = table_df.to_dict('records')
+    else:
+        table_cols, table_data = [], []
 
-    # 3. Format the DataFrame for the Dash DataTable
-    if not df.empty:
-        # We can format the numbers nicely here
-        df['Daily Revenue'] = df['Daily Revenue'].map('${:,.0f}'.format)
-        df['Average Toll'] = df['Average Toll'].map('${:,.2f}'.format) # <--- FIXED LINE
-        df['Average Toll per Mile'] = df['Average Toll per Mile'].map('${:,.2f}'.format)
-        df['HOV Share'] = df['HOV Share'].map('{:,.1%}'.format)
+    # --- Create Chart Figures ---
+    if not charts_df.empty:
+        fig_trans = px.line(charts_df, x='date', y='Total Transactions', title='Total Transactions Over Time')
+        fig_rev = px.line(charts_df, x='date', y='Total Revenue', title='Total Revenue Over Time')
+        fig_toll = px.line(charts_df, x='date', y='Average Toll Rate', title='Average Toll Rate Over Time')
+    else:
+        fig_trans, fig_rev, fig_toll = {}, {}, {}
 
-        # Truncate floats for cleaner display
-        df = df.round(2)
-        
-        columns = [{"name": i, "id": i} for i in df.columns]
-        data = df.to_dict('records')
-        return columns, data
-    
-    # Return empty if DataFrame is empty
-    return [], []
+    return table_cols, table_data, fig_trans, fig_rev, fig_toll
 
 # --- 5. Run the App ---
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=True, port=8051)

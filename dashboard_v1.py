@@ -131,6 +131,46 @@ def get_dashboard_table(user_filters):
         print(f"An error occurred: {e}")
         return pd.DataFrame() # Return empty on error
 
+def get_charts_data(user_filters):
+    """
+    Connects to the DB, runs the chart query, and returns a DataFrame.
+    """
+    filter_values = get_filter_values(user_filters)
+
+    SCRIPT_DIR = pathlib.Path(__file__).parent
+    SQL_FILE_PATH = SCRIPT_DIR / 'get_charts_data.sql'
+    
+    with open(SQL_FILE_PATH, 'r') as f:
+        query_template = f.read()
+
+    query = sql.SQL(query_template).format(
+        years_placeholder=sql.Literal(filter_values["years"]),
+        months_placeholder=sql.Literal(filter_values["months"]),
+        facility_placeholder=sql.Literal(filter_values["facility"]),
+        day_type_placeholder=sql.Literal(filter_values["day_type"]),
+        direction_placeholder=sql.Literal(filter_values["direction"]),
+        tod_category_placeholder=sql.Literal(filter_values["tod_category"])
+    )
+
+    try:
+        conn = psycopg2.connect(
+            dbname="vdotdb",
+            user="postgres",
+            password="1234",
+            host="10.0.3.111",
+            port="5433"
+        )
+        
+        final_query_string = query.as_string(conn)
+        df = pd.read_sql(final_query_string, conn)
+        conn.close()
+        
+        return df
+
+    except Exception as e:
+        print(f"An error occurred while fetching chart data: {e}")
+        return pd.DataFrame()
+
 # --- 3. Example of how to use it ---
 
 if __name__ == "__main__":
