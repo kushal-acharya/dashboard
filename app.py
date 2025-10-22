@@ -63,9 +63,10 @@ app.layout = html.Div(className="flex h-screen font-sans", children=[
     
     # --- Sidebar ---
     html.Div(className="w-64 bg-[#2c3e50] text-white p-6", children=[
-        html.H2("Traffic & Monitoring", className="text-2xl font-bold mb-2"),
-        html.P("Gantry Platform", className="text-sm text-gray-400 mb-8"),
+        html.H2("C&M Associates", className="text-2xl font-bold mb-2"),
+        html.P("Traffic and Revenue Analytics", className="text-sm text-gray-400 mb-8"),
         
+        # --- Navigation Links ---
         html.Nav(children=[
             html.A("Map", href="#", id="nav-map", className="block py-2.5 px-4 rounded transition duration-200 hover:bg-[#34495e]"),
             html.A("Charts", href="#", id="nav-charts", className="block py-2.5 px-4 rounded transition duration-200 hover:bg-[#34495e]"),
@@ -115,7 +116,12 @@ app.layout = html.Div(className="flex h-screen font-sans", children=[
                     # Facility Filter
                     html.Div([
                         html.Label("Select Facility:", className="font-semibold text-gray-700 mb-2 block"),
-                        dcc.Dropdown(id='facility-filter', options=FACILITY_OPTIONS, value=['I-95'], multi=True)
+                        dcc.Dropdown(
+                            id='facility-filter',
+                            options=FACILITY_OPTIONS,
+                            value='I-95', # Default to a single value
+                            multi=False # Allow only single selection
+                        )
                     ]),
                     # Day Type Filter
                     html.Div([
@@ -150,14 +156,17 @@ app.layout = html.Div(className="flex h-screen font-sans", children=[
                 # --- Charts View (hidden by default) ---
                 html.Div(id='charts-view', style={'display': 'none'}, children=[
                     html.Div(className="grid grid-cols-1 lg:grid-cols-2 gap-6", children=[
-                        html.Div(className="bg-white p-6 rounded-lg shadow-md", children=[
-                            dcc.Graph(id='chart-total-transactions')
+                        html.Div(className="bg-white p-6 rounded-lg shadow-md flex flex-col h-96", children=[
+                             html.H3("Average Monthly Transactions", className="text-xl font-bold text-gray-800 mb-4"),
+                            dcc.Graph(id='chart-total-transactions', className="flex-grow")
                         ]),
-                        html.Div(className="bg-white p-6 rounded-lg shadow-md", children=[
-                            dcc.Graph(id='chart-total-revenue')
+                        html.Div(className="bg-white p-6 rounded-lg shadow-md flex flex-col h-96", children=[
+                             html.H3("Average Monthly Revenue", className="text-xl font-bold text-gray-800 mb-4"),
+                            dcc.Graph(id='chart-total-revenue', className="flex-grow")
                         ]),
-                        html.Div(className="bg-white p-6 rounded-lg shadow-md lg:col-span-2", children=[
-                            dcc.Graph(id='chart-avg-toll')
+                        html.Div(className="bg-white p-6 rounded-lg shadow-md lg:col-span-2 flex flex-col h-96", children=[
+                             html.H3("Average Monthly Toll Rate per Mile", className="text-xl font-bold text-gray-800 mb-4"),
+                            dcc.Graph(id='chart-avg-toll', className="flex-grow")
                         ]),
                     ])
                 ])
@@ -237,9 +246,15 @@ def update_outputs(n_clicks, year_range, start_month, end_month, facility, day_t
 
     # --- Create Chart Figures ---
     if not charts_df.empty:
-        fig_trans = px.line(charts_df, x='date', y='Total Transactions', title='Total Transactions Over Time')
-        fig_rev = px.line(charts_df, x='date', y='Total Revenue', title='Total Revenue Over Time')
-        fig_toll = px.line(charts_df, x='date', y='Average Toll Rate', title='Average Toll Rate Over Time')
+        # Create figures without default titles and with tight margins
+        fig_trans = px.line(charts_df, x='date', y='Total Transactions')
+        fig_trans.update_layout(title=None, margin=dict(l=40, r=20, t=20, b=30))
+        
+        fig_rev = px.line(charts_df, x='date', y='Total Revenue')
+        fig_rev.update_layout(title=None, margin=dict(l=40, r=20, t=20, b=30))
+
+        fig_toll = px.line(charts_df, x='date', y='Average Toll Rate per Mile', title='Average Toll Rate per Mile Over Time')
+        fig_toll.update_layout(title=None, margin=dict(l=40, r=20, t=20, b=30))
     else:
         fig_trans, fig_rev, fig_toll = {}, {}, {}
 

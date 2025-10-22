@@ -128,3 +128,7 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# KML test files
+test_kml.py
+gantry_locations.csv

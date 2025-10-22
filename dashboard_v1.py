@@ -20,9 +20,9 @@ def get_filter_values(filters):
     p_months = tuple(filters.get('months', list(range(1, 13))))
 
     # --- Facility (HW) Filter ---
-    # Assuming 'facility' is a list, e.g., ['I-95', 'DTR']
-    # If "All Facilities" is chosen, you'd pass the full list from the DB
-    p_facility = tuple(filters.get('facility', ['I-95']))
+    # Handle a single string value from the dropdown
+    facility = filters.get('facility', 'I-95')
+    p_facility = (facility,) # Convert to a tuple so the SQL 'IN' clause works
 
     # --- Day Type (wd_we) Filter ---
     day_type_map = {
