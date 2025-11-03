@@ -40,16 +40,16 @@ DIRECTION_OPTIONS = [
 ]
 TOD_OPTIONS = [
     {'label': 'All Day', 'value': 'All Day'},
-    {'label': 'Peak Hours', 'value': 'Peak Hours'},
+    {'label': 'Peak Hours (5:30-9:30 AM, 3:00-7:00 PM)', 'value': 'Peak Hours'},
     {'label': 'Off Peak', 'value': 'Off Peak'},
-    {'label': 'AM', 'value': 'AM'},
-    {'label': 'PM', 'value': 'PM'},
-    {'label': 'AM1', 'value': 'AM1'},
-    {'label': 'AM2', 'value': 'AM2'},
-    {'label': 'M1', 'value': 'M1'},
-    {'label': 'M2', 'value': 'M2'},
-    {'label': 'N1', 'value': 'N1'},
-    {'label': 'N2', 'value': 'N2'},
+    {'label': 'AM (5:30-9:30 AM)', 'value': 'AM'},
+    {'label': 'PM (3:00-7:00 PM)', 'value': 'PM'},
+    {'label': 'N1 (12:00-5:30 AM)', 'value': 'N1'},
+    {'label': 'AM1 (5:30-8:00 AM)', 'value': 'AM1'},
+    {'label': 'AM2 (8:00-9:30 AM)', 'value': 'AM2'},
+    {'label': 'M1 (9:30 AM-12:00 PM)', 'value': 'M1'},
+    {'label': 'M2 (12:00-3:00 PM)', 'value': 'M2'},
+    {'label': 'N2 (7:00 PM-12:00 AM)', 'value': 'N2'},
 ]
 YEAR_OPTIONS = [
     {'label': str(year), 'value': year} for year in range(2019, 2026)
@@ -66,11 +66,9 @@ app.layout = html.Div(className="flex h-screen font-sans", children=[
         html.H2("C&M Associates", className="text-2xl font-bold mb-2"),
         html.P("Traffic and Revenue Analytics", className="text-sm text-gray-400 mb-8"),
         
-        # --- Navigation Links ---
         html.Nav(children=[
-            html.A("Map", href="#", id="nav-map", className="block py-2.5 px-4 rounded transition duration-200 hover:bg-[#34495e]"),
-            html.A("Charts", href="#", id="nav-charts", className="block py-2.5 px-4 rounded transition duration-200 hover:bg-[#34495e]"),
-            html.A("Table", href="#", id="nav-table", className="block py-2.5 px-4 rounded transition duration-200 bg-[#34495e]"), # Default active link
+            html.A("Charts", href="#", id="nav-charts", className="block py-2.5 px-4 rounded transition duration-200 bg-[#34495e]"), # Default active link
+            html.A("Table", href="#", id="nav-table", className="block py-2.5 px-4 rounded transition duration-200 hover:bg-[#34495e]"),
         ])
     ]),
     
@@ -81,6 +79,16 @@ app.layout = html.Div(className="flex h-screen font-sans", children=[
             # --- Filter Controls ---
             html.Div(className="bg-white p-6 rounded-lg shadow-md mb-8", children=[
                  html.Div(className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 items-center", children=[
+                    # Facility Filter
+                    html.Div([
+                        html.Label("Select Facility:", className="font-semibold text-gray-700 mb-2 block"),
+                        dcc.Dropdown(
+                            id='facility-filter',
+                            options=FACILITY_OPTIONS,
+                            value='I-95', # Default to a single value
+                            multi=False # Allow only single selection
+                        )
+                    ]),
                     # Year Filter
                     html.Div(className="col-span-1 md:col-span-2", children=[
                         html.Label("Select Year Range:", className="font-semibold text-gray-700 mb-2 block"),
@@ -113,16 +121,6 @@ app.layout = html.Div(className="flex h-screen font-sans", children=[
                             multi=False
                         )
                     ]),
-                    # Facility Filter
-                    html.Div([
-                        html.Label("Select Facility:", className="font-semibold text-gray-700 mb-2 block"),
-                        dcc.Dropdown(
-                            id='facility-filter',
-                            options=FACILITY_OPTIONS,
-                            value='I-95', # Default to a single value
-                            multi=False # Allow only single selection
-                        )
-                    ]),
                     # Day Type Filter
                     html.Div([
                         html.Label("Select Day Type:", className="font-semibold text-gray-700 mb-2 block"),
@@ -146,15 +144,15 @@ app.layout = html.Div(className="flex h-screen font-sans", children=[
 
             # --- Output Area ---
             html.Div(id='output-area', children=[
-                # --- Table View (default) ---
-                html.Div(id='table-view', style={'display': 'block'}, children=[
+                # --- Table View (hidden) ---
+                html.Div(id='table-view', style={'display': 'none'}, children=[
                     html.Div(className="bg-white p-6 rounded-lg shadow-md", children=[
                         html.H3("Query Results Table", className="text-xl font-bold text-gray-800 mb-4"),
                         dash_table.DataTable(id='output-table', columns=[], data=[], sort_action="native", page_action="native", page_current=0, page_size=15)
                     ])
                 ]),
-                # --- Charts View (hidden by default) ---
-                html.Div(id='charts-view', style={'display': 'none'}, children=[
+                # --- Charts View (default) ---
+                html.Div(id='charts-view', style={'display': 'block'}, children=[
                     html.Div(className="grid grid-cols-1 lg:grid-cols-2 gap-6", children=[
                         html.Div(className="bg-white p-6 rounded-lg shadow-md flex flex-col h-96", children=[
                              html.H3("Average Monthly Transactions", className="text-xl font-bold text-gray-800 mb-4"),
@@ -191,12 +189,12 @@ def switch_view(table_clicks, chart_clicks):
     ctx = dash.callback_context
     button_id = ctx.triggered[0]['prop_id'].split('.')[0]
     
-    if button_id == 'nav-charts':
-        return {'display': 'none'}, {'display': 'block'}, "block py-2.5 px-4 rounded transition duration-200 hover:bg-[#34495e]", "block py-2.5 px-4 rounded transition duration-200 bg-[#34495e]"
-    else: # Default to table
+    if button_id == 'nav-table':
         return {'display': 'block'}, {'display': 'none'}, "block py-2.5 px-4 rounded transition duration-200 bg-[#34495e]", "block py-2.5 px-4 rounded transition duration-200 hover:bg-[#34495e]"
+    else: # Default to charts
+        return {'display': 'none'}, {'display': 'block'}, "block py-2.5 px-4 rounded transition duration-200 hover:bg-[#34495e]", "block py-2.5 px-4 rounded transition duration-200 bg-[#34495e]"
 
-# Main callback to fetch data and update all outputs
+# Main callback to fetch data and update table and charts
 @app.callback(
     Output('output-table', 'columns'),
     Output('output-table', 'data'),
@@ -235,9 +233,12 @@ def update_outputs(n_clicks, year_range, start_month, end_month, facility, day_t
     # --- Process Table Data ---
     if not table_df.empty:
         table_df['Daily Revenue'] = table_df['Daily Revenue'].map('${:,.0f}'.format)
+        table_df['Daily Tolled Transactions'] = table_df['Daily Tolled Transactions'].map('{:,.0f}'.format)
         table_df['Average Toll'] = table_df['Average Toll'].map('${:,.2f}'.format)
         table_df['Average Toll per Mile'] = table_df['Average Toll per Mile'].map('${:,.2f}'.format)
         table_df['HOV Share'] = table_df['HOV Share'].map('{:,.1%}'.format)
+        table_df['Total Daily Transactions'] = table_df['Total Daily Transactions'].map('{:,.0f}'.format)
+        table_df['Daily Free Transactions'] = table_df['Daily Free Transactions'].map('{:,.0f}'.format)
         table_df = table_df.round(2)
         table_cols = [{"name": i, "id": i} for i in table_df.columns]
         table_data = table_df.to_dict('records')
@@ -249,12 +250,15 @@ def update_outputs(n_clicks, year_range, start_month, end_month, facility, day_t
         # Create figures without default titles and with tight margins
         fig_trans = px.line(charts_df, x='date', y='Total Transactions')
         fig_trans.update_layout(title=None, margin=dict(l=40, r=20, t=20, b=30))
+        fig_trans.update_traces(line_color='#3498db')
         
         fig_rev = px.line(charts_df, x='date', y='Total Revenue')
         fig_rev.update_layout(title=None, margin=dict(l=40, r=20, t=20, b=30))
+        fig_rev.update_traces(line_color='#e74c3c')
 
         fig_toll = px.line(charts_df, x='date', y='Average Toll Rate per Mile', title='Average Toll Rate per Mile Over Time')
         fig_toll.update_layout(title=None, margin=dict(l=40, r=20, t=20, b=30))
+        fig_toll.update_traces(line_color='#2ecc71')
     else:
         fig_trans, fig_rev, fig_toll = {}, {}, {}
 
